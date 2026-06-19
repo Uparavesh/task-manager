@@ -40,4 +40,18 @@ UserSchema.methods.matchPassword = async function(enteredPassword) {
   return await bcrypt.compare(enteredPassword, this.password);
 };
 
-module.exports = mongoose.model('User', UserSchema);
+const MongooseUserModel = mongoose.model('User', UserSchema);
+
+// Wrap Mongoose model with Proxy to dynamically swap with JSON fallback DB on startup
+const UserProxy = new Proxy(MongooseUserModel, {
+  get(target, prop) {
+    if (process.env.DB_FALLBACK === 'true') {
+      const { MockUser } = require('../config/fallbackDb');
+      return MockUser[prop];
+    }
+    return target[prop];
+  }
+});
+
+module.exports = UserProxy;
+

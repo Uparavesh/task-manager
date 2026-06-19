@@ -6,11 +6,6 @@ const connectDB = require('./config/db');
 // Load env variables
 dotenv.config();
 
-// Connect to Database (skip in test mode to allow tests to use custom test databases)
-if (process.env.NODE_ENV !== 'test') {
-  connectDB();
-}
-
 const app = express();
 
 // Standard Middlewares
@@ -42,11 +37,16 @@ app.use((err, req, res, next) => {
 
 const PORT = process.env.PORT || 5000;
 
-// Listen only if not running tests
-if (process.env.NODE_ENV !== 'test') {
-  app.listen(PORT, () => {
-    console.log(`Server running in ${process.env.NODE_ENV || 'development'} mode on port ${PORT}`);
-  });
-}
+// Start Server Wrapper to await DB connectivity check (skipped in Jest test runs)
+const startServer = async () => {
+  if (process.env.NODE_ENV !== 'test') {
+    await connectDB();
+    app.listen(PORT, () => {
+      console.log(`Server running in ${process.env.NODE_ENV || 'development'} mode on port ${PORT}`);
+    });
+  }
+};
+
+startServer();
 
 module.exports = app; // Export for Supertest suite

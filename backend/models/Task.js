@@ -31,4 +31,18 @@ const TaskSchema = new mongoose.Schema({
   timestamps: { createdAt: 'createdAt', updatedAt: 'updatedAt' }
 });
 
-module.exports = mongoose.model('Task', TaskSchema);
+const MongooseTaskModel = mongoose.model('Task', TaskSchema);
+
+// Wrap Mongoose model with Proxy to dynamically swap with JSON fallback DB on startup
+const TaskProxy = new Proxy(MongooseTaskModel, {
+  get(target, prop) {
+    if (process.env.DB_FALLBACK === 'true') {
+      const { MockTask } = require('../config/fallbackDb');
+      return MockTask[prop];
+    }
+    return target[prop];
+  }
+});
+
+module.exports = TaskProxy;
+
