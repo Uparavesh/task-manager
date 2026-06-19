@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { Link } from 'react-redux'; // Wait, we are not using redux! Keep standard react-router-dom Link. Let's fix that import.
 import { taskService } from '../services/api';
+
 import { 
   CheckCircle2, 
   Circle, 
