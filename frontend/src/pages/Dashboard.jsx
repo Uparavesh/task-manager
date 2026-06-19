@@ -329,45 +329,40 @@ const Dashboard = ({ searchVal }) => {
                     </div>
 
                     {/* Footer Actions */}
-                    <div className="pt-4 border-t border-gray-150 dark:border-gray-850 flex items-center justify-between">
-                      {/* Avatars */}
-                      <div className="flex items-center -space-x-2">
-                        {['Alice', 'Bob', 'Charlie'].map((name, idx) => (
-                          <div 
-                            key={idx}
-                            className={`w-7 h-7 rounded-full border border-white dark:border-gray-900 bg-indigo-50 dark:bg-indigo-950 text-indigo-600 dark:text-indigo-400 flex items-center justify-center text-xxs font-bold uppercase`}
-                            title={name}
+                    <div className="pt-4 border-t border-gray-100 dark:border-gray-800 flex items-center justify-between">
+                      {/* Left Side: Deadline badge */}
+                      <span className={`inline-flex items-center px-2.5 py-1 rounded-full text-xxs font-semibold ${
+                        task.status === 'Completed'
+                          ? 'bg-emerald-50 dark:bg-emerald-950/20 text-emerald-700 dark:text-emerald-400'
+                          : 'bg-indigo-50 dark:bg-indigo-950/20 text-indigo-650 dark:text-indigo-400'
+                      }`}>
+                        {daysLeft}
+                      </span>
+
+                      {/* Right Side: Action Buttons */}
+                      <div className="flex items-center space-x-2">
+                        {task.status === 'Pending' && (
+                          <button
+                            onClick={() => handleStatusChange(task._id, 'In Progress')}
+                            className="px-3 py-1 bg-indigo-50 dark:bg-indigo-950 text-indigo-650 dark:text-indigo-450 hover:bg-indigo-100 rounded-lg text-xs font-semibold transition-colors"
                           >
-                            {name[0]}
-                          </div>
-                        ))}
-                        <button className="w-7 h-7 rounded-full border border-dashed border-gray-300 dark:border-gray-700 text-gray-400 hover:text-gray-650 flex items-center justify-center text-xxs font-bold">
-                          +
-                        </button>
-                      </div>
+                            Start Task
+                          </button>
+                        )}
+                        {task.status === 'In Progress' && (
+                          <button
+                            onClick={() => handleStatusChange(task._id, 'Completed')}
+                            className="px-3 py-1 bg-emerald-50 dark:bg-emerald-950 text-emerald-650 dark:text-emerald-400 hover:bg-emerald-100 rounded-lg text-xs font-semibold transition-colors"
+                          >
+                            Complete
+                          </button>
+                        )}
+                        {task.status === 'Completed' && (
+                          <span className="text-xs text-emerald-500 font-semibold flex items-center">
+                            <CheckCircle2 className="h-4 w-4 mr-1 shrink-0" /> Done
+                          </span>
+                        )}
 
-                      {/* Right Side Buttons */}
-                      <div className="flex items-center space-x-2.5">
-                        <span className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold ${
-                          task.status === 'Completed'
-                            ? 'bg-emerald-50 dark:bg-emerald-950/20 text-emerald-700 dark:text-emerald-400'
-                            : 'bg-indigo-50 dark:bg-indigo-950/20 text-indigo-600 dark:text-indigo-400'
-                        }`}>
-                          {daysLeft}
-                        </span>
-
-                        {/* Status Change Dropdown */}
-                        <select
-                          value={task.status}
-                          onChange={(e) => handleStatusChange(task._id, e.target.value)}
-                          className="bg-transparent border-0 text-xs font-semibold text-gray-500 cursor-pointer focus:ring-0 focus:outline-none"
-                        >
-                          <option value="Pending">Pending</option>
-                          <option value="In Progress">In Progress</option>
-                          <option value="Completed">Completed</option>
-                        </select>
-
-                        {/* Delete Button */}
                         <button
                           onClick={() => handleDeleteTask(task._id)}
                           className="p-1.5 text-gray-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/20 rounded-lg transition-colors"
@@ -436,16 +431,28 @@ const Dashboard = ({ searchVal }) => {
                           </div>
                         </td>
                         <td className="p-4 text-right">
-                          <div className="inline-flex items-center space-x-2">
-                            <select
-                              value={task.status}
-                              onChange={(e) => handleStatusChange(task._id, e.target.value)}
-                              className="bg-transparent border-0 text-xs font-semibold text-gray-500 cursor-pointer focus:ring-0 focus:outline-none"
-                            >
-                              <option value="Pending">Pending</option>
-                              <option value="In Progress">In Progress</option>
-                              <option value="Completed">Completed</option>
-                            </select>
+                          <div className="inline-flex items-center justify-end space-x-3">
+                            {task.status === 'Pending' && (
+                              <button
+                                onClick={() => handleStatusChange(task._id, 'In Progress')}
+                                className="px-2.5 py-1 bg-indigo-50 dark:bg-indigo-950 text-indigo-650 dark:text-indigo-400 hover:bg-indigo-100 rounded-lg text-xxs font-bold transition-all animate-pulse"
+                              >
+                                Start
+                              </button>
+                            )}
+                            {task.status === 'In Progress' && (
+                              <button
+                                onClick={() => handleStatusChange(task._id, 'Completed')}
+                                className="px-2.5 py-1 bg-emerald-50 dark:bg-emerald-950 text-emerald-650 dark:text-emerald-400 hover:bg-emerald-100 rounded-lg text-xxs font-bold transition-all"
+                              >
+                                Complete
+                              </button>
+                            )}
+                            {task.status === 'Completed' && (
+                              <span className="text-xxs text-emerald-550 dark:text-emerald-400 font-bold flex items-center">
+                                <CheckCircle2 className="h-3.5 w-3.5 mr-1" /> Done
+                              </span>
+                            )}
                             <button
                               onClick={() => handleDeleteTask(task._id)}
                               className="p-1 text-gray-400 hover:text-red-500 rounded transition-colors"

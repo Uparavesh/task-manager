@@ -3,17 +3,8 @@ import { useNavigate, useLocation, Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { 
   Home, 
-  CheckSquare, 
-  Calendar, 
-  FileText, 
-  BarChart3, 
-  Bell, 
-  Users, 
-  Settings, 
-  LifeBuoy, 
-  Flag, 
-  LogOut,
-  Clock
+  PlusCircle,
+  LogOut
 } from 'lucide-react';
 
 const Sidebar = ({ isOpen, toggleSidebar }) => {
@@ -27,56 +18,41 @@ const Sidebar = ({ isOpen, toggleSidebar }) => {
   };
 
   const menuItems = [
-    { name: 'Home', path: '/', icon: Home },
-    { name: 'My Task', path: '/', icon: CheckSquare },
-    { name: 'Calendar', path: '#calendar', icon: Calendar, isMock: true },
-    { name: 'Document', path: '#document', icon: FileText, isMock: true },
-    { name: 'Progress', path: '#progress', icon: BarChart3, isMock: true },
-    { name: 'Notification', path: '#notifications', icon: Bell, isMock: true },
-    { name: 'Members', path: '#members', icon: Users, isMock: true }
-  ];
-
-  const generalItems = [
-    { name: 'Settings', path: '#settings', icon: Settings, isMock: true },
-    { name: 'Support', path: '#support', icon: LifeBuoy, isMock: true },
-    { name: 'Report', path: '#report', icon: Flag, isMock: true }
+    { name: 'Dashboard', path: '/', icon: Home },
+    { name: 'Add Task', path: '/add-task', icon: PlusCircle }
   ];
 
   const isActive = (item) => {
-    if (item.isMock) return false;
     return location.pathname === item.path;
   };
 
   const SidebarContent = () => (
     <div className="flex flex-col h-full bg-white dark:bg-gray-900 border-r border-gray-200 dark:border-gray-800 transition-colors duration-200">
       {/* Logo Section */}
-      <div className="h-16 flex items-center px-6 border-b border-gray-150 dark:border-gray-850">
-        <Link to="/" className="flex items-center space-x-2.5">
-          <div className="relative flex items-center justify-center w-9 h-9 rounded-xl bg-indigo-50 dark:bg-indigo-950 text-indigo-600 dark:text-indigo-400">
-            <Clock className="w-5 h-5 animate-pulse" />
-          </div>
-          <span className="text-xl font-bold tracking-wider text-gray-900 dark:text-white flex items-center">
-            T<span className="text-indigo-600 dark:text-indigo-400">A</span>SK
+      <div className="h-16 flex items-center px-6 border-b border-gray-100 dark:border-gray-850">
+        <Link to="/" className="flex items-center space-x-2">
+          <span className="text-lg font-bold bg-gradient-to-r from-indigo-600 to-violet-600 dark:from-indigo-400 dark:to-violet-400 bg-clip-text text-transparent">
+            Task Manager
           </span>
         </Link>
       </div>
 
       {/* Navigation Links */}
-      <div className="flex-1 overflow-y-auto px-4 py-6 space-y-7">
+      <div className="flex-1 overflow-y-auto px-4 py-6 flex flex-col justify-between">
         {/* Menu Section */}
-        <div>
+        <div className="space-y-1.5">
           <span className="block px-3 text-xs font-semibold text-gray-400 uppercase tracking-wider mb-3">
-            Menu
+            Navigation
           </span>
           <nav className="space-y-1.5">
             {menuItems.map((item) => (
               <Link
                 key={item.name}
-                to={item.isMock ? '#' : item.path}
-                onClick={item.isMock ? (e) => e.preventDefault() : toggleSidebar}
+                to={item.path}
+                onClick={toggleSidebar}
                 className={`flex items-center px-3 py-2.5 rounded-xl text-sm font-medium transition-all ${
                   isActive(item)
-                    ? 'bg-indigo-600 text-white shadow-md shadow-indigo-650/10'
+                    ? 'bg-indigo-650 text-white shadow-md shadow-indigo-650/10'
                     : 'text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white hover:bg-gray-50 dark:hover:bg-gray-800/40'
                 }`}
               >
@@ -87,40 +63,23 @@ const Sidebar = ({ isOpen, toggleSidebar }) => {
           </nav>
         </div>
 
-        {/* General Section */}
-        <div>
-          <span className="block px-3 text-xs font-semibold text-gray-400 uppercase tracking-wider mb-3">
-            General
-          </span>
-          <nav className="space-y-1.5">
-            {generalItems.map((item) => (
-              <Link
-                key={item.name}
-                to="#"
-                onClick={(e) => e.preventDefault()}
-                className="flex items-center px-3 py-2.5 rounded-xl text-sm font-medium text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white hover:bg-gray-50 dark:hover:bg-gray-800/40 transition-all"
-              >
-                <item.icon className="h-5 w-5 mr-3 text-gray-400 dark:text-gray-500 shrink-0" />
-                {item.name}
-              </Link>
-            ))}
-            
-            {/* Logout Button */}
-            <button
-              onClick={() => {
-                handleLogout();
-                toggleSidebar();
-              }}
-              className="w-full flex items-center px-3 py-2.5 rounded-xl text-sm font-medium text-red-500 hover:bg-red-50 dark:hover:bg-red-950/20 transition-all"
-            >
-              <LogOut className="h-5 w-5 mr-3 shrink-0" />
-              Log out
-            </button>
-          </nav>
+        {/* Logout Section at the Bottom */}
+        <div className="border-t border-gray-100 dark:border-gray-800 pt-4">
+          <button
+            onClick={() => {
+              handleLogout();
+              toggleSidebar();
+            }}
+            className="w-full flex items-center px-3 py-2.5 rounded-xl text-sm font-medium text-red-500 hover:bg-red-50 dark:hover:bg-red-950/20 transition-all"
+          >
+            <LogOut className="h-5 w-5 mr-3 shrink-0" />
+            Log out
+          </button>
         </div>
       </div>
     </div>
   );
+
 
   return (
     <>
