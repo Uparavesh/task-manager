@@ -1,0 +1,17 @@
+{
+  "name": "o2h-mini-project-management-portal",
+  "version": "1.0.0",
+  "description": "Mini Project Management Portal - Full Stack Hiring Assessment",
+  "scripts": {
+    "install:backend": "cd backend && npm install",
+    "install:frontend": "cd frontend && npm install",
+    "postinstall": "npm run install:backend && npm run install:frontend",
+    "backend": "cd backend && npm start",
+    "frontend": "cd frontend && npm run dev",
+    "start": "concurrently \"npm run backend\" \"npm run frontend\"",
+    "test": "cd backend && npm test"
+  },
+  "dependencies": {
+    "concurrently": "^8.2.2"
+  }
+}
