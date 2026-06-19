@@ -1,7 +1,7 @@
 import axios from 'axios';
 
 const api = axios.create({
-  baseURL: '', // Left blank to leverage Vite's proxy configurations
+  baseURL: import.meta.env.PROD ? '/_backend' : '', // Routes through Vercel's backend service prefix in production
   headers: {
     'Content-Type': 'application/json'
   }
