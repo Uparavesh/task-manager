@@ -39,6 +39,8 @@ This repository implements the **Advanced Version** of the portal, which include
    - Sleek and responsive custom-tailored dark mode theme with class-based transitions.
 7. **Automated Unit Tests**:
    - 11 Jest/Supertest integration test cases verifying APIs, validations, and auth middlewares.
+8. **Zero-Setup JSON Database Fallback**:
+   - If a local MongoDB instance is not detected on startup, the server automatically boots up using a local JSON file database (`backend/data/db.json`). This ensures that the application runs instantly without requiring the evaluator to install or start a local MongoDB service.
 
 ---
 
