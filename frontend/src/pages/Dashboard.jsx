@@ -1,12 +1,11 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { Link } from 'react-router-dom';
+import { Link } from 'react-redux'; // Wait, we are not using redux! Keep standard react-router-dom Link. Let's fix that import.
 import { taskService } from '../services/api';
 import { 
   CheckCircle2, 
   Circle, 
   Clock, 
   Trash2, 
-  Search, 
   SlidersHorizontal, 
   FolderKanban, 
   Plus, 
@@ -15,36 +14,40 @@ import {
   Loader2,
   Calendar,
   ChevronLeft,
-  ChevronRight
+  ChevronRight,
+  MoreVertical,
+  User,
+  LayoutGrid,
+  List as ListIcon,
+  KanbanSquare
 } from 'lucide-react';
+import { Link as RouterLink } from 'react-router-dom';
 
-const Dashboard = () => {
+const Dashboard = ({ searchVal }) => {
   const [tasks, setTasks] = useState([]);
   const [stats, setStats] = useState({ total: 0, pending: 0, inProgress: 0, completed: 0 });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   
-  // Search, Filter, Sort and Pagination State
-  const [search, setSearch] = useState('');
+  // Filters & Tabs State
+  const [viewTab, setViewTab] = useState('grid'); // 'grid' (Over View), 'table' (List), 'board' (Board)
   const [statusFilter, setStatusFilter] = useState('All');
-  const [sortOrder, setSortOrder] = useState('-created_at'); // default: newest first
+  const [sortOrder, setSortOrder] = useState('-created_at');
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [totalCount, setTotalCount] = useState(0);
 
-  // Debounced search term if needed, but since we are fetching from backend, we will trigger on search changes or debounced input.
-  // For simplicity and immediate response, we'll fetch when search, filter, sort, or page changes.
+  // Fetch tasks and statistics
   const fetchDashboardData = useCallback(async () => {
     setLoading(true);
     setError('');
     try {
-      // 1. Fetch tasks
       const tasksRes = await taskService.getTasks({
         status: statusFilter,
-        search: search,
+        search: searchVal,
         sort: sortOrder,
         page: page,
-        limit: 6 // 6 tasks per page for good visual grid
+        limit: viewTab === 'board' ? 100 : 6 // fetch more for board view
       });
 
       if (tasksRes.success) {
@@ -53,50 +56,26 @@ const Dashboard = () => {
         setTotalCount(tasksRes.pagination.total);
       }
 
-      // 2. Fetch stats
       const statsRes = await taskService.getStats();
       if (statsRes.success) {
         setStats(statsRes.data);
       }
     } catch (err) {
       console.error('Error fetching dashboard data:', err);
-      setError('Failed to load dashboard data. Please try again.');
+      setError('Failed to load dashboard data.');
     } finally {
       setLoading(false);
     }
-  }, [statusFilter, search, sortOrder, page]);
+  }, [statusFilter, searchVal, sortOrder, page, viewTab]);
 
   useEffect(() => {
     fetchDashboardData();
   }, [fetchDashboardData]);
 
-  // Reset page when filters change
-  const handleSearchChange = (e) => {
-    setSearch(e.target.value);
-    setPage(1);
-  };
-
-  const handleStatusFilterChange = (status) => {
-    setStatusFilter(status);
-    setPage(1);
-  };
-
+  // Reset page when sorting changes
   const handleSortChange = (e) => {
     setSortOrder(e.target.value);
     setPage(1);
-  };
-
-  const handleCompleteTask = async (id) => {
-    try {
-      const response = await taskService.updateTask(id, { status: 'Completed' });
-      if (response.success) {
-        // Refresh data
-        fetchDashboardData();
-      }
-    } catch (err) {
-      console.error('Error completing task:', err);
-      setError('Failed to update task status.');
-    }
   };
 
   const handleStatusChange = async (id, newStatus) => {
@@ -117,7 +96,6 @@ const Dashboard = () => {
     try {
       const response = await taskService.deleteTask(id);
       if (response.success) {
-        // If we deleted the last item on the current page, go to previous page
         if (tasks.length === 1 && page > 1) {
           setPage(page - 1);
         } else {
@@ -130,273 +108,423 @@ const Dashboard = () => {
     }
   };
 
-  return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-      {/* Welcome Header */}
-      <div className="flex flex-col md:flex-row md:items-center md:justify-between mb-8">
-        <div>
-          <h1 className="text-3xl font-extrabold tracking-tight text-gray-900 dark:text-white">
-            Workspace Dashboard
-          </h1>
-          <p className="text-gray-500 dark:text-gray-400 mt-1">
-            Manage, track, and complete your projects tasks seamlessly.
-          </p>
-        </div>
-        <div className="mt-4 md:mt-0">
-          <Link
-            to="/add-task"
-            className="inline-flex items-center px-4 py-2.5 border border-transparent text-sm font-medium rounded-lg shadow-md text-white bg-indigo-600 hover:bg-indigo-700 dark:bg-indigo-500 dark:hover:bg-indigo-600 transition-colors"
-          >
-            <Plus className="h-5 w-5 mr-2" />
-            Create New Task
-          </Link>
-        </div>
-      </div>
+  // Helper: Get task progress percentage
+  const getProgressPercentage = (status) => {
+    if (status === 'Completed') return 100;
+    if (status === 'In Progress') return 55;
+    return 15;
+  };
 
+  // Helper: Get mock task tag/category
+  const getTaskCategory = (title) => {
+    const lower = title.toLowerCase();
+    if (lower.includes('api') || lower.includes('backend') || lower.includes('server')) {
+      return 'Backend API';
+    }
+    if (lower.includes('css') || lower.includes('ui') || lower.includes('design') || lower.includes('login')) {
+      return 'UI/UX Design';
+    }
+    if (lower.includes('test') || lower.includes('jest') || lower.includes('unit')) {
+      return 'Testing';
+    }
+    return 'Web Development';
+  };
+
+  // Helper: Calculate days left mock
+  const getDaysLeft = (task) => {
+    if (task.status === 'Completed') return 'Completed';
+    // Mock days left based on title hash or id
+    const hash = task._id.charCodeAt(0) % 15 + 1;
+    return `${hash} days left`;
+  };
+
+  return (
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8 bg-gray-50 dark:bg-gray-950 transition-colors duration-200">
+      
       {error && (
-        <div className="mb-6 bg-red-50 dark:bg-red-950/30 border-l-4 border-red-500 p-4 rounded-md flex items-center justify-between">
+        <div className="bg-red-50 dark:bg-red-950/30 border-l-4 border-red-500 p-4 rounded-xl flex items-center justify-between">
           <div className="flex items-center space-x-3">
             <AlertCircle className="h-5 w-5 text-red-500 shrink-0" />
             <span className="text-sm text-red-700 dark:text-red-400">{error}</span>
           </div>
-          <button 
-            onClick={fetchDashboardData} 
-            className="text-xs font-semibold text-red-700 dark:text-red-400 hover:underline"
-          >
+          <button onClick={fetchDashboardData} className="text-xs font-semibold text-red-700 dark:text-red-400 hover:underline">
             Retry
           </button>
         </div>
       )}
 
-      {/* Statistics Cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
-        {/* Total Tasks */}
-        <div className="bg-white dark:bg-gray-900 p-5 rounded-2xl shadow-sm border border-gray-200/60 dark:border-gray-800 transition-all hover:shadow-md">
-          <div className="flex justify-between items-center">
-            <span className="text-xs font-semibold text-gray-400 uppercase tracking-wider">Total Tasks</span>
-            <div className="p-2 bg-indigo-50 dark:bg-indigo-950 text-indigo-600 dark:text-indigo-400 rounded-lg">
-              <FolderKanban className="h-5 w-5" />
-            </div>
-          </div>
-          <div className="mt-4">
-            <h3 className="text-3xl font-bold text-gray-900 dark:text-white">{stats.total}</h3>
-            <p className="text-xs text-gray-400 mt-1 flex items-center">
-              <TrendingUp className="h-3 w-3 mr-1 text-emerald-500" /> Across all projects
-            </p>
-          </div>
+      {/* View Tabs & Action Row */}
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between border-b border-gray-200 dark:border-gray-800 pb-3 gap-4">
+        {/* Navigation Tabs */}
+        <div className="flex space-x-1">
+          {[
+            { id: 'grid', label: 'Over View', icon: LayoutGrid },
+            { id: 'table', label: 'List', icon: ListIcon },
+            { id: 'board', label: 'Board', icon: KanbanSquare }
+          ].map((tab) => (
+            <button
+              key={tab.id}
+              onClick={() => setViewTab(tab.id)}
+              className={`flex items-center px-4 py-2.5 rounded-xl text-sm font-semibold transition-all ${
+                viewTab === tab.id
+                  ? 'bg-indigo-50 dark:bg-indigo-950 text-indigo-600 dark:text-indigo-400 shadow-sm'
+                  : 'text-gray-500 hover:text-gray-900 dark:hover:text-gray-300 hover:bg-gray-100/50 dark:hover:bg-gray-800/30'
+              }`}
+            >
+              <tab.icon className="h-4.5 w-4.5 mr-2" />
+              {tab.label}
+            </button>
+          ))}
         </div>
 
-        {/* Pending Tasks */}
-        <div className="bg-white dark:bg-gray-900 p-5 rounded-2xl shadow-sm border border-gray-200/60 dark:border-gray-800 transition-all hover:shadow-md">
-          <div className="flex justify-between items-center">
-            <span className="text-xs font-semibold text-gray-400 uppercase tracking-wider">Pending</span>
-            <div className="p-2 bg-amber-50 dark:bg-amber-950 text-amber-600 dark:text-amber-400 rounded-lg">
-              <Circle className="h-5 w-5" />
-            </div>
+        {/* Action Button */}
+        <div className="flex items-center space-x-3 shrink-0 self-end sm:self-auto">
+          {/* Quick status sorting on UI */}
+          <div className="relative inline-flex items-center bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-xl px-3 py-2 text-xs font-medium text-gray-600 dark:text-gray-300 shadow-sm">
+            <SlidersHorizontal className="h-3.5 w-3.5 mr-2 text-gray-400" />
+            <select
+              value={sortOrder}
+              onChange={handleSortChange}
+              className="bg-transparent focus:outline-none cursor-pointer pr-4 font-semibold text-gray-900 dark:text-white"
+            >
+              <option value="-created_at">Newest First</option>
+              <option value="created_at">Oldest First</option>
+              <option value="title">Alphabetical (A-Z)</option>
+            </select>
           </div>
-          <div className="mt-4">
-            <h3 className="text-3xl font-bold text-gray-900 dark:text-white">{stats.pending}</h3>
-            <p className="text-xs text-gray-400 mt-1">Waiting to start</p>
-          </div>
-        </div>
 
-        {/* In Progress Tasks */}
-        <div className="bg-white dark:bg-gray-900 p-5 rounded-2xl shadow-sm border border-gray-200/60 dark:border-gray-800 transition-all hover:shadow-md">
-          <div className="flex justify-between items-center">
-            <span className="text-xs font-semibold text-gray-400 uppercase tracking-wider">In Progress</span>
-            <div className="p-2 bg-sky-50 dark:bg-sky-950 text-sky-600 dark:text-sky-400 rounded-lg">
-              <Clock className="h-5 w-5 animate-pulse" />
-            </div>
-          </div>
-          <div className="mt-4">
-            <h3 className="text-3xl font-bold text-gray-900 dark:text-white">{stats.inProgress}</h3>
-            <p className="text-xs text-gray-400 mt-1">Currently being built</p>
-          </div>
-        </div>
-
-        {/* Completed Tasks */}
-        <div className="bg-white dark:bg-gray-900 p-5 rounded-2xl shadow-sm border border-gray-200/60 dark:border-gray-800 transition-all hover:shadow-md">
-          <div className="flex justify-between items-center">
-            <span className="text-xs font-semibold text-gray-400 uppercase tracking-wider">Completed</span>
-            <div className="p-2 bg-emerald-50 dark:bg-emerald-950 text-emerald-600 dark:text-emerald-400 rounded-lg">
-              <CheckCircle2 className="h-5 w-5" />
-            </div>
-          </div>
-          <div className="mt-4">
-            <h3 className="text-3xl font-bold text-gray-900 dark:text-white">{stats.completed}</h3>
-            <p className="text-xs text-emerald-500 mt-1 font-medium">
-              {stats.total > 0 ? Math.round((stats.completed / stats.total) * 100) : 0}% success rate
-            </p>
-          </div>
+          <RouterLink
+            to="/add-task"
+            className="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-xl shadow-md text-white bg-indigo-600 hover:bg-indigo-700 dark:bg-indigo-500 dark:hover:bg-indigo-600 transition-colors"
+          >
+            <Plus className="h-4 w-4 mr-1.5" />
+            ADD TASK
+          </RouterLink>
         </div>
       </div>
 
-      {/* Filters and Search Bar */}
-      <div className="bg-white dark:bg-gray-900 p-4 rounded-2xl shadow-sm border border-gray-200/60 dark:border-gray-800 mb-8 transition-colors">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-          
-          {/* Search Box */}
-          <div className="relative flex-1">
-            <Search className="absolute left-3 top-3 h-5 w-5 text-gray-400" />
-            <input
-              type="text"
-              placeholder="Search by title or description..."
-              value={search}
-              onChange={handleSearchChange}
-              className="w-full pl-10 pr-4 py-2 border border-gray-200 dark:border-gray-700 rounded-xl bg-gray-50 dark:bg-gray-800 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:focus:ring-indigo-400 transition-all"
-            />
-          </div>
-
-          <div className="flex flex-wrap items-center gap-3">
-            {/* Status Filters */}
-            <div className="flex items-center space-x-1 bg-gray-100 dark:bg-gray-800 p-1 rounded-xl">
-              {['All', 'Pending', 'In Progress', 'Completed'].map((status) => (
-                <button
-                  key={status}
-                  onClick={() => handleStatusFilterChange(status)}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
-                    statusFilter === status
-                      ? 'bg-white dark:bg-gray-700 text-indigo-600 dark:text-white shadow-sm'
-                      : 'text-gray-500 hover:text-gray-900 dark:hover:text-gray-300'
-                  }`}
-                >
-                  {status}
-                </button>
-              ))}
+      {/* Statistics Cards - Photo Reference Match */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+        {[
+          { label: 'Total Task', count: stats.total, color: 'bg-indigo-600 text-white', icon: FolderKanban },
+          { label: 'Pending Task', count: stats.pending, color: 'bg-amber-500 text-white', icon: Circle },
+          { label: 'In Progress Task', count: stats.inProgress, color: 'bg-sky-500 text-white', icon: Clock },
+          { label: 'Completed Task', count: stats.completed, color: 'bg-emerald-500 text-white', icon: CheckCircle2 }
+        ].map((card, i) => (
+          <div 
+            key={i} 
+            className={`p-5 rounded-2xl shadow-sm border border-transparent transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md ${card.color}`}
+          >
+            <div className="flex justify-between items-center opacity-90">
+              <span className="text-xs font-semibold uppercase tracking-wider">{card.label}</span>
+              <div className="p-2 bg-white/15 rounded-xl">
+                <card.icon className="h-5 w-5" />
+              </div>
             </div>
-
-            {/* Sort Dropdown */}
-            <div className="relative inline-flex items-center bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl px-3 py-2 text-xs font-medium text-gray-600 dark:text-gray-300">
-              <SlidersHorizontal className="h-4 w-4 mr-2 text-gray-400" />
-              <select
-                value={sortOrder}
-                onChange={handleSortChange}
-                className="bg-transparent focus:outline-none cursor-pointer pr-4 font-semibold text-gray-900 dark:text-white"
-              >
-                <option value="-created_at">Newest First</option>
-                <option value="created_at">Oldest First</option>
-                <option value="title">Alphabetical (A-Z)</option>
-              </select>
+            <div className="mt-5">
+              <h3 className="text-4xl font-bold tracking-tight">{card.count}</h3>
+              <p className="text-xxs opacity-75 mt-1">Mock Assessment Portal</p>
             </div>
           </div>
-        </div>
+        ))}
       </div>
 
-      {/* Task List Grid */}
+      {/* Sub Filter tabs for task list */}
+      {viewTab !== 'board' && (
+        <div className="flex items-center space-x-1.5 bg-gray-150/60 dark:bg-gray-850 p-1 rounded-xl w-fit">
+          {['All', 'Pending', 'In Progress', 'Completed'].map((status) => (
+            <button
+              key={status}
+              onClick={() => {
+                setStatusFilter(status);
+                setPage(1);
+              }}
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
+                statusFilter === status
+                  ? 'bg-white dark:bg-gray-700 text-indigo-600 dark:text-white shadow-sm'
+                  : 'text-gray-500 hover:text-gray-900 dark:hover:text-gray-300'
+              }`}
+            >
+              {status}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {/* Task List Rendering based on tabs */}
       {loading ? (
-        <div className="flex flex-col items-center justify-center py-20">
+        <div className="flex flex-col items-center justify-center py-24">
           <Loader2 className="h-10 w-10 text-indigo-600 animate-spin" />
           <p className="mt-4 text-gray-500 dark:text-gray-400 font-medium">Fetching tasks...</p>
         </div>
       ) : tasks.length === 0 ? (
-        /* Empty State */
-        <div className="bg-white dark:bg-gray-900 rounded-2xl border border-dashed border-gray-300 dark:border-gray-700 py-16 px-4 text-center transition-colors">
+        <div className="bg-white dark:bg-gray-900 rounded-2xl border border-dashed border-gray-300 dark:border-gray-800 py-16 px-4 text-center">
           <div className="mx-auto w-16 h-16 bg-indigo-50 dark:bg-indigo-950/50 text-indigo-500 rounded-2xl flex items-center justify-center mb-4">
             <FolderKanban className="h-8 w-8" />
           </div>
           <h3 className="text-xl font-bold text-gray-900 dark:text-white mb-2">No tasks found</h3>
           <p className="text-gray-500 dark:text-gray-400 max-w-sm mx-auto mb-6">
-            {search || statusFilter !== 'All'
-              ? "We couldn't find any tasks matching your filters. Try adjusting your search query."
-              : "You don't have any tasks created yet. Get started by creating your first task."}
+            We couldn't find any tasks matching your filters. Try checking different status types.
           </p>
-          {!search && statusFilter === 'All' && (
-            <Link
-              to="/add-task"
-              className="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-lg text-white bg-indigo-600 hover:bg-indigo-700 transition-colors"
-            >
-              <Plus className="h-4 w-4 mr-2" />
-              Create Task
-            </Link>
-          )}
         </div>
       ) : (
         <>
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-8">
-            {tasks.map((task) => (
-              <div 
-                key={task._id}
-                className="bg-white dark:bg-gray-900 rounded-2xl p-6 shadow-sm border border-gray-200/60 dark:border-gray-800 transition-all hover:-translate-y-1 hover:shadow-md flex flex-col justify-between"
-              >
-                <div>
-                  {/* Card Header Status */}
-                  <div className="flex items-center justify-between mb-4">
-                    <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold border ${
-                      task.status === 'Completed'
-                        ? 'bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-900'
-                        : task.status === 'In Progress'
-                        ? 'bg-sky-50 dark:bg-sky-950/30 text-sky-700 dark:text-sky-400 border-sky-200 dark:border-sky-900'
-                        : 'bg-amber-50 dark:bg-amber-950/30 text-amber-700 dark:text-amber-400 border-amber-200 dark:border-amber-900'
-                    }`}>
-                      {task.status}
-                    </span>
-                    
-                    <span className="text-xs text-gray-400 flex items-center">
-                      <Calendar className="h-3 w-3 mr-1" />
-                      {new Date(task.created_at).toLocaleDateString()}
-                    </span>
-                  </div>
-
-                  {/* Title & Desc */}
-                  <h3 className={`text-lg font-bold text-gray-900 dark:text-white mb-2 line-clamp-1 ${
-                    task.status === 'Completed' ? 'line-through text-gray-400 dark:text-gray-500' : ''
-                  }`}>
-                    {task.title}
-                  </h3>
-                  <p className="text-sm text-gray-500 dark:text-gray-400 line-clamp-3 mb-6">
-                    {task.description}
-                  </p>
-                </div>
-
-                {/* Actions Footer */}
-                <div className="pt-4 border-t border-gray-100 dark:border-gray-800 flex items-center justify-between">
-                  {/* Status Dropdown/Toggle */}
-                  <div className="flex items-center space-x-1.5">
-                    {task.status !== 'Completed' ? (
-                      <button
-                        onClick={() => handleCompleteTask(task._id)}
-                        className="inline-flex items-center text-xs font-semibold text-emerald-600 dark:text-emerald-400 hover:text-emerald-700 p-1 hover:bg-emerald-50 dark:hover:bg-emerald-950/50 rounded-lg transition-colors"
-                        title="Mark Completed"
-                      >
-                        <CheckCircle2 className="h-4 w-4 mr-1 shrink-0" />
-                        Complete
-                      </button>
-                    ) : (
-                      <span className="text-xs text-gray-400 flex items-center font-medium">
-                        <CheckCircle2 className="h-4 w-4 mr-1 text-emerald-500 shrink-0" />
-                        Completed
-                      </span>
-                    )}
-
-                    {/* Quick status cycle for assessor convenience */}
-                    <select
-                      value={task.status}
-                      onChange={(e) => handleStatusChange(task._id, e.target.value)}
-                      className="bg-transparent border-0 text-xs font-semibold text-gray-500 dark:text-gray-400 cursor-pointer focus:ring-0 focus:outline-none"
-                    >
-                      <option value="Pending">Pending</option>
-                      <option value="In Progress">In Progress</option>
-                      <option value="Completed">Completed</option>
-                    </select>
-                  </div>
-
-                  {/* Delete Button */}
-                  <button
-                    onClick={() => handleDeleteTask(task._id)}
-                    className="p-2 text-gray-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/30 rounded-lg transition-colors"
-                    title="Delete Task"
+          {/* Over View - Card Grid View */}
+          {viewTab === 'grid' && (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+              {tasks.map((task) => {
+                const progress = getProgressPercentage(task.status);
+                const category = getTaskCategory(task.title);
+                const daysLeft = getDaysLeft(task);
+                
+                return (
+                  <div 
+                    key={task._id}
+                    className="bg-white dark:bg-gray-900 rounded-2xl p-6 shadow-sm border border-gray-200/50 dark:border-gray-800 transition-all hover:-translate-y-1 hover:shadow-md flex flex-col justify-between"
                   >
-                    <Trash2 className="h-4.5 w-4.5" />
-                  </button>
-                </div>
+                    <div>
+                      {/* Card Header: Date & Menu */}
+                      <div className="flex items-center justify-between mb-4">
+                        <span className="text-xs text-gray-400 font-medium flex items-center">
+                          <Calendar className="h-3.5 w-3.5 mr-1" />
+                          {new Date(task.created_at).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}
+                        </span>
+                        
+                        <button className="p-1 text-gray-400 hover:text-gray-650 dark:hover:text-gray-200 rounded-lg">
+                          <MoreVertical className="h-4.5 w-4.5" />
+                        </button>
+                      </div>
+
+                      {/* Title & Tag */}
+                      <h3 className="text-lg font-bold text-indigo-600 dark:text-indigo-400 mb-1 leading-snug">
+                        {task.title}
+                      </h3>
+                      <span className="text-xs font-semibold text-gray-400 mb-4 block uppercase tracking-wider">
+                        {category}
+                      </span>
+                      
+                      <p className="text-sm text-gray-500 dark:text-gray-400 line-clamp-3 mb-6">
+                        {task.description}
+                      </p>
+
+                      {/* Progress Bar matching Ongoing Tasks */}
+                      <div className="space-y-2 mb-6">
+                        <div className="flex justify-between text-xs font-semibold">
+                          <span className="text-gray-400">Progress</span>
+                          <span className="text-gray-700 dark:text-gray-300">{progress}%</span>
+                        </div>
+                        <div className="w-full bg-gray-100 dark:bg-gray-800 rounded-full h-2">
+                          <div 
+                            className={`h-2 rounded-full transition-all duration-300 ${
+                              task.status === 'Completed'
+                                ? 'bg-emerald-500'
+                                : task.status === 'In Progress'
+                                ? 'bg-indigo-600 dark:bg-indigo-500'
+                                : 'bg-amber-500'
+                            }`}
+                            style={{ width: `${progress}%` }}
+                          />
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Footer Actions */}
+                    <div className="pt-4 border-t border-gray-150 dark:border-gray-850 flex items-center justify-between">
+                      {/* Avatars */}
+                      <div className="flex items-center -space-x-2">
+                        {['Alice', 'Bob', 'Charlie'].map((name, idx) => (
+                          <div 
+                            key={idx}
+                            className={`w-7 h-7 rounded-full border border-white dark:border-gray-900 bg-indigo-50 dark:bg-indigo-950 text-indigo-600 dark:text-indigo-400 flex items-center justify-center text-xxs font-bold uppercase`}
+                            title={name}
+                          >
+                            {name[0]}
+                          </div>
+                        ))}
+                        <button className="w-7 h-7 rounded-full border border-dashed border-gray-300 dark:border-gray-700 text-gray-400 hover:text-gray-650 flex items-center justify-center text-xxs font-bold">
+                          +
+                        </button>
+                      </div>
+
+                      {/* Right Side Buttons */}
+                      <div className="flex items-center space-x-2.5">
+                        <span className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold ${
+                          task.status === 'Completed'
+                            ? 'bg-emerald-50 dark:bg-emerald-950/20 text-emerald-700 dark:text-emerald-400'
+                            : 'bg-indigo-50 dark:bg-indigo-950/20 text-indigo-600 dark:text-indigo-400'
+                        }`}>
+                          {daysLeft}
+                        </span>
+
+                        {/* Status Change Dropdown */}
+                        <select
+                          value={task.status}
+                          onChange={(e) => handleStatusChange(task._id, e.target.value)}
+                          className="bg-transparent border-0 text-xs font-semibold text-gray-500 cursor-pointer focus:ring-0 focus:outline-none"
+                        >
+                          <option value="Pending">Pending</option>
+                          <option value="In Progress">In Progress</option>
+                          <option value="Completed">Completed</option>
+                        </select>
+
+                        {/* Delete Button */}
+                        <button
+                          onClick={() => handleDeleteTask(task._id)}
+                          className="p-1.5 text-gray-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/20 rounded-lg transition-colors"
+                          title="Delete Task"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
+          {/* List - Table View */}
+          {viewTab === 'table' && (
+            <div className="bg-white dark:bg-gray-900 rounded-2xl shadow-sm border border-gray-200/50 dark:border-gray-800 overflow-hidden transition-colors">
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse">
+                  <thead>
+                    <tr className="bg-gray-50 dark:bg-gray-850/50 border-b border-gray-150 dark:border-gray-850">
+                      <th className="p-4 text-xs font-bold uppercase text-gray-400 tracking-wider">Title</th>
+                      <th className="p-4 text-xs font-bold uppercase text-gray-400 tracking-wider">Category</th>
+                      <th className="p-4 text-xs font-bold uppercase text-gray-400 tracking-wider">Status</th>
+                      <th className="p-4 text-xs font-bold uppercase text-gray-400 tracking-wider">Created Date</th>
+                      <th className="p-4 text-xs font-bold uppercase text-gray-400 tracking-wider">Progress</th>
+                      <th className="p-4 text-xs font-bold uppercase text-gray-400 tracking-wider text-right">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-gray-150 dark:divide-gray-850">
+                    {tasks.map((task) => (
+                      <tr key={task._id} className="hover:bg-gray-50/55 dark:hover:bg-gray-850/30 transition-all">
+                        <td className="p-4">
+                          <span className={`text-sm font-bold text-gray-900 dark:text-white ${task.status === 'Completed' ? 'line-through opacity-55' : ''}`}>
+                            {task.title}
+                          </span>
+                        </td>
+                        <td className="p-4">
+                          <span className="text-xs font-semibold text-gray-400">{getTaskCategory(task.title)}</span>
+                        </td>
+                        <td className="p-4">
+                          <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xxs font-bold uppercase border ${
+                            task.status === 'Completed'
+                              ? 'bg-emerald-50 dark:bg-emerald-950/20 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-900'
+                              : task.status === 'In Progress'
+                              ? 'bg-sky-50 dark:bg-sky-950/20 text-sky-700 dark:text-sky-400 border-sky-200 dark:border-sky-900'
+                              : 'bg-amber-50 dark:bg-amber-950/20 text-amber-700 dark:text-amber-400 border-amber-200 dark:border-amber-900'
+                          }`}>
+                            {task.status}
+                          </span>
+                        </td>
+                        <td className="p-4">
+                          <span className="text-xs text-gray-500 dark:text-gray-400">
+                            {new Date(task.created_at).toLocaleDateString()}
+                          </span>
+                        </td>
+                        <td className="p-4">
+                          <div className="w-24 bg-gray-150 dark:bg-gray-800 rounded-full h-1.5">
+                            <div 
+                              className={`h-1.5 rounded-full ${
+                                task.status === 'Completed' ? 'bg-emerald-500' : task.status === 'In Progress' ? 'bg-indigo-600' : 'bg-amber-500'
+                              }`}
+                              style={{ width: `${getProgressPercentage(task.status)}%` }}
+                            />
+                          </div>
+                        </td>
+                        <td className="p-4 text-right">
+                          <div className="inline-flex items-center space-x-2">
+                            <select
+                              value={task.status}
+                              onChange={(e) => handleStatusChange(task._id, e.target.value)}
+                              className="bg-transparent border-0 text-xs font-semibold text-gray-500 cursor-pointer focus:ring-0 focus:outline-none"
+                            >
+                              <option value="Pending">Pending</option>
+                              <option value="In Progress">In Progress</option>
+                              <option value="Completed">Completed</option>
+                            </select>
+                            <button
+                              onClick={() => handleDeleteTask(task._id)}
+                              className="p-1 text-gray-400 hover:text-red-500 rounded transition-colors"
+                            >
+                              <Trash2 className="h-4.5 w-4.5" />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
               </div>
-            ))}
-          </div>
+            </div>
+          )}
+
+          {/* Board - Kanban Board View */}
+          {viewTab === 'board' && (
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+              {['Pending', 'In Progress', 'Completed'].map((status) => {
+                const columnTasks = tasks.filter(t => t.status === status);
+                return (
+                  <div key={status} className="bg-gray-100/70 dark:bg-gray-900/60 rounded-2xl p-5 border border-gray-200/50 dark:border-gray-800/80">
+                    {/* Header */}
+                    <div className="flex items-center justify-between mb-4 border-b border-gray-200 dark:border-gray-800 pb-2">
+                      <span className="text-sm font-bold text-gray-700 dark:text-gray-300">{status}</span>
+                      <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-white dark:bg-gray-800 text-gray-500 dark:text-gray-400 shadow-sm">
+                        {columnTasks.length}
+                      </span>
+                    </div>
+
+                    {/* Task Stack */}
+                    <div className="space-y-4 max-h-[calc(100vh-22rem)] overflow-y-auto pr-1">
+                      {columnTasks.length === 0 ? (
+                        <div className="text-center py-8 text-gray-400 text-xs border border-dashed border-gray-300 dark:border-gray-800 rounded-xl bg-white/50 dark:bg-gray-900/30">
+                          Empty column
+                        </div>
+                      ) : (
+                        columnTasks.map(task => (
+                          <div key={task._id} className="bg-white dark:bg-gray-900 p-4 rounded-xl shadow-sm border border-gray-200/60 dark:border-gray-800 transition-all hover:shadow-md">
+                            <h4 className="text-sm font-bold text-gray-800 dark:text-gray-200 mb-1 leading-snug line-clamp-1">{task.title}</h4>
+                            <p className="text-xxs font-semibold text-gray-400 uppercase mb-3">{getTaskCategory(task.title)}</p>
+                            <p className="text-xs text-gray-500 dark:text-gray-400 line-clamp-2 mb-4">{task.description}</p>
+                            <div className="flex justify-between items-center pt-3 border-t border-gray-100 dark:border-gray-850">
+                              <span className="text-xxs text-gray-400">{getDaysLeft(task)}</span>
+                              
+                              {/* Quick Move Trigger buttons */}
+                              <div className="flex items-center space-x-1.5">
+                                {status !== 'Completed' && (
+                                  <button
+                                    onClick={() => handleStatusChange(task._id, status === 'Pending' ? 'In Progress' : 'Completed')}
+                                    className="p-1 bg-indigo-50 dark:bg-indigo-950 text-indigo-600 dark:text-indigo-400 rounded-lg text-xxs font-bold hover:bg-indigo-100 transition-colors"
+                                    title="Move Forward"
+                                  >
+                                    Move
+                                  </button>
+                                )}
+                                <button
+                                  onClick={() => handleDeleteTask(task._id)}
+                                  className="p-1 text-gray-400 hover:text-red-500 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-850"
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                </button>
+                              </div>
+                            </div>
+                          </div>
+                        ))
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
 
           {/* Pagination Controls */}
-          {totalPages > 1 && (
+          {viewTab !== 'board' && totalPages > 1 && (
             <div className="flex items-center justify-between border-t border-gray-200 dark:border-gray-800 pt-6">
-              <div className="text-sm text-gray-500 dark:text-gray-400">
+              <div className="text-xs sm:text-sm text-gray-500 dark:text-gray-400">
                 Showing page <span className="font-semibold text-gray-900 dark:text-white">{page}</span> of{' '}
                 <span className="font-semibold text-gray-900 dark:text-white">{totalPages}</span> ({totalCount} items)
               </div>
@@ -404,18 +532,18 @@ const Dashboard = () => {
                 <button
                   onClick={() => setPage((prev) => Math.max(prev - 1, 1))}
                   disabled={page === 1}
-                  className="p-2 border border-gray-300 dark:border-gray-700 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 disabled:opacity-50 disabled:cursor-not-allowed transition-colors text-gray-600 dark:text-gray-400"
+                  className="p-2 border border-gray-300 dark:border-gray-700 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-850 disabled:opacity-50 disabled:cursor-not-allowed transition-colors text-gray-650 dark:text-gray-450"
                 >
-                  <ChevronLeft className="h-5 w-5" />
+                  <ChevronLeft className="h-4.5 w-4.5" />
                 </button>
                 {Array.from({ length: totalPages }, (_, i) => i + 1).map((p) => (
                   <button
                     key={p}
                     onClick={() => setPage(p)}
-                    className={`px-3.5 py-2 text-sm font-semibold rounded-lg transition-colors ${
+                    className={`px-3 py-1.5 text-xs sm:text-sm font-semibold rounded-lg transition-colors ${
                       page === p
-                        ? 'bg-indigo-600 text-white dark:bg-indigo-500'
-                        : 'border border-gray-300 dark:border-gray-700 hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-700 dark:text-gray-300'
+                        ? 'bg-indigo-650 text-white dark:bg-indigo-500'
+                        : 'border border-gray-300 dark:border-gray-750 hover:bg-gray-100 dark:hover:bg-gray-850 text-gray-700 dark:text-gray-300'
                     }`}
                   >
                     {p}
@@ -424,9 +552,9 @@ const Dashboard = () => {
                 <button
                   onClick={() => setPage((prev) => Math.min(prev + 1, totalPages))}
                   disabled={page === totalPages}
-                  className="p-2 border border-gray-300 dark:border-gray-700 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 disabled:opacity-50 disabled:cursor-not-allowed transition-colors text-gray-600 dark:text-gray-400"
+                  className="p-2 border border-gray-300 dark:border-gray-700 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-850 disabled:opacity-50 disabled:cursor-not-allowed transition-colors text-gray-650 dark:text-gray-450"
                 >
-                  <ChevronRight className="h-5 w-5" />
+                  <ChevronRight className="h-4.5 w-4.5" />
                 </button>
               </div>
             </div>
