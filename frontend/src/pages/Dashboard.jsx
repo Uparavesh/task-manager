@@ -203,27 +203,27 @@ const Dashboard = ({ searchVal }) => {
         </div>
       </div>
 
-      {/* Statistics Cards - Photo Reference Match */}
+      {/* Statistics Cards - Minimalist Desaturated Design */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
         {[
-          { label: 'Total Task', count: stats.total, color: 'bg-indigo-600 text-white', icon: FolderKanban },
-          { label: 'Pending Task', count: stats.pending, color: 'bg-amber-500 text-white', icon: Circle },
-          { label: 'In Progress Task', count: stats.inProgress, color: 'bg-sky-500 text-white', icon: Clock },
-          { label: 'Completed Task', count: stats.completed, color: 'bg-emerald-500 text-white', icon: CheckCircle2 }
+          { label: 'Total Task', count: stats.total, iconColor: 'text-slate-500 bg-slate-50 dark:bg-slate-950/40', icon: FolderKanban },
+          { label: 'Pending Task', count: stats.pending, iconColor: 'text-amber-500/80 bg-amber-50/50 dark:bg-amber-950/20', icon: Circle },
+          { label: 'In Progress Task', count: stats.inProgress, iconColor: 'text-sky-500/80 bg-sky-50/50 dark:bg-sky-950/20', icon: Clock },
+          { label: 'Completed Task', count: stats.completed, iconColor: 'text-emerald-500/80 bg-emerald-50/50 dark:bg-emerald-950/20', icon: CheckCircle2 }
         ].map((card, i) => (
           <div 
             key={i} 
-            className={`p-5 rounded-2xl shadow-sm border border-transparent transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md ${card.color}`}
+            className="p-5 rounded-2xl shadow-sm border border-gray-200/50 dark:border-gray-800 bg-white dark:bg-gray-900 text-gray-900 dark:text-white transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md"
           >
-            <div className="flex justify-between items-center opacity-90">
-              <span className="text-xs font-semibold uppercase tracking-wider">{card.label}</span>
-              <div className="p-2 bg-white/15 rounded-xl">
+            <div className="flex justify-between items-center">
+              <span className="text-xs font-semibold uppercase tracking-wider text-gray-400 dark:text-gray-500">{card.label}</span>
+              <div className={`p-2 rounded-xl ${card.iconColor}`}>
                 <card.icon className="h-5 w-5" />
               </div>
             </div>
             <div className="mt-5">
-              <h3 className="text-4xl font-bold tracking-tight">{card.count}</h3>
-              <p className="text-xxs opacity-75 mt-1">Mock Assessment Portal</p>
+              <h3 className="text-4xl font-bold tracking-tight text-gray-800 dark:text-gray-100">{card.count}</h3>
+              <p className="text-xxs text-gray-400 dark:text-gray-500 mt-1">Task Manager Portal</p>
             </div>
           </div>
         ))}
@@ -290,20 +290,20 @@ const Dashboard = ({ searchVal }) => {
                           {new Date(task.created_at).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}
                         </span>
                         
-                        <button className="p-1 text-gray-400 hover:text-gray-650 dark:hover:text-gray-200 rounded-lg">
+                        <button className="p-1 text-gray-400 hover:text-gray-650 dark:hover:text-gray-205 rounded-lg">
                           <MoreVertical className="h-4.5 w-4.5" />
                         </button>
                       </div>
 
                       {/* Title & Tag */}
-                      <h3 className="text-lg font-bold text-indigo-600 dark:text-indigo-400 mb-1 leading-snug">
+                      <h3 className="text-base font-bold text-gray-800 dark:text-gray-150 mb-1 leading-snug hover:text-indigo-650 dark:hover:text-indigo-400 transition-colors">
                         {task.title}
                       </h3>
                       <span className="text-xs font-semibold text-gray-400 mb-4 block uppercase tracking-wider">
                         {category}
                       </span>
                       
-                      <p className="text-sm text-gray-500 dark:text-gray-400 line-clamp-3 mb-6">
+                      <p className="text-sm text-gray-500 dark:text-gray-450 line-clamp-3 mb-6">
                         {task.description}
                       </p>
 
@@ -311,16 +311,16 @@ const Dashboard = ({ searchVal }) => {
                       <div className="space-y-2 mb-6">
                         <div className="flex justify-between text-xs font-semibold">
                           <span className="text-gray-400">Progress</span>
-                          <span className="text-gray-700 dark:text-gray-300">{progress}%</span>
+                          <span className="text-gray-600 dark:text-gray-400">{progress}%</span>
                         </div>
-                        <div className="w-full bg-gray-100 dark:bg-gray-800 rounded-full h-2">
+                        <div className="w-full bg-gray-100 dark:bg-gray-800 rounded-full h-1.5">
                           <div 
-                            className={`h-2 rounded-full transition-all duration-300 ${
+                            className={`h-1.5 rounded-full transition-all duration-300 ${
                               task.status === 'Completed'
-                                ? 'bg-emerald-500'
+                                ? 'bg-emerald-450/80 dark:bg-emerald-500/70'
                                 : task.status === 'In Progress'
-                                ? 'bg-indigo-600 dark:bg-indigo-500'
-                                : 'bg-amber-500'
+                                ? 'bg-indigo-500/80 dark:bg-indigo-400/70'
+                                : 'bg-amber-450/80 dark:bg-amber-500/70'
                             }`}
                             style={{ width: `${progress}%` }}
                           />
@@ -331,11 +331,7 @@ const Dashboard = ({ searchVal }) => {
                     {/* Footer Actions */}
                     <div className="pt-4 border-t border-gray-100 dark:border-gray-800 flex items-center justify-between">
                       {/* Left Side: Deadline badge */}
-                      <span className={`inline-flex items-center px-2.5 py-1 rounded-full text-xxs font-semibold ${
-                        task.status === 'Completed'
-                          ? 'bg-emerald-50 dark:bg-emerald-950/20 text-emerald-700 dark:text-emerald-400'
-                          : 'bg-indigo-50 dark:bg-indigo-950/20 text-indigo-650 dark:text-indigo-400'
-                      }`}>
+                      <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xxs font-semibold bg-gray-50 dark:bg-gray-850 text-gray-500 dark:text-gray-400">
                         {daysLeft}
                       </span>
 
@@ -344,7 +340,7 @@ const Dashboard = ({ searchVal }) => {
                         {task.status === 'Pending' && (
                           <button
                             onClick={() => handleStatusChange(task._id, 'In Progress')}
-                            className="px-3 py-1 bg-indigo-50 dark:bg-indigo-950 text-indigo-650 dark:text-indigo-450 hover:bg-indigo-100 rounded-lg text-xs font-semibold transition-colors"
+                            className="px-3 py-1.5 bg-white dark:bg-gray-850 hover:bg-gray-50 dark:hover:bg-gray-800 border border-gray-200 dark:border-gray-700 text-gray-650 dark:text-gray-300 rounded-xl text-xxs font-bold transition-all shadow-sm"
                           >
                             Start Task
                           </button>
@@ -352,20 +348,20 @@ const Dashboard = ({ searchVal }) => {
                         {task.status === 'In Progress' && (
                           <button
                             onClick={() => handleStatusChange(task._id, 'Completed')}
-                            className="px-3 py-1 bg-emerald-50 dark:bg-emerald-950 text-emerald-650 dark:text-emerald-400 hover:bg-emerald-100 rounded-lg text-xs font-semibold transition-colors"
+                            className="px-3 py-1.5 bg-white dark:bg-gray-850 hover:bg-gray-50 dark:hover:bg-gray-800 border border-gray-200 dark:border-gray-700 text-gray-650 dark:text-gray-300 rounded-xl text-xxs font-bold transition-all shadow-sm"
                           >
                             Complete
                           </button>
                         )}
                         {task.status === 'Completed' && (
-                          <span className="text-xs text-emerald-500 font-semibold flex items-center">
-                            <CheckCircle2 className="h-4 w-4 mr-1 shrink-0" /> Done
+                          <span className="text-xxs text-gray-400 dark:text-gray-500 font-bold flex items-center">
+                            <CheckCircle2 className="h-4 w-4 mr-1 shrink-0 text-emerald-500/80" /> Done
                           </span>
                         )}
 
                         <button
                           onClick={() => handleDeleteTask(task._id)}
-                          className="p-1.5 text-gray-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/20 rounded-lg transition-colors"
+                          className="p-1.5 text-gray-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/20 rounded-xl border border-transparent hover:border-gray-200 dark:hover:border-gray-800 transition-colors"
                           title="Delete Task"
                         >
                           <Trash2 className="h-4 w-4" />
